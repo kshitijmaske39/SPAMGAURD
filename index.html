@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SpamGuard AI — Email Classifier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body>
+
+<div class="app-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon"><i class="fa-solid fa-shield-halved"></i></div>
+      <div>
+        <div class="logo-title">SpamGuard AI</div>
+        <div class="logo-sub">Email Classifier</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Statistics</div>
+      <div class="stat-card">
+        <div class="stat-icon purple"><i class="fa-solid fa-envelope"></i></div>
+        <div>
+          <div class="stat-num" id="stat-total">0</div>
+          <div class="stat-desc">Total Analyzed</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div>
+          <div class="stat-num red" id="stat-spam">0</div>
+          <div class="stat-desc">Spam Detected</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div>
+          <div class="stat-num green" id="stat-safe">0</div>
+          <div class="stat-desc">Legitimate</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Algorithm</div>
+      <button class="algo-btn active" id="algo-nb" onclick="setAlgo('nb')">
+        <i class="fa-solid fa-chart-simple"></i>
+        <div>
+          <div class="algo-name">Naive Bayes</div>
+          <div class="algo-desc">Probabilistic classifier</div>
+        </div>
+      </button>
+      <button class="algo-btn" id="algo-svm" onclick="setAlgo('svm')">
+        <i class="fa-solid fa-border-all"></i>
+        <div>
+          <div class="algo-name">SVM</div>
+          <div class="algo-desc">Hyperplane separator</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Sample Emails</div>
+      <div id="sample-list"></div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="live-dot"></div>
+      <span>Models trained & active</span>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <div class="top-bar">
+      <div>
+        <h1 class="page-title">Email Analysis</h1>
+        <p class="page-sub">Paste any email to classify it as spam or legitimate</p>
+      </div>
+      <div class="model-badge">
+        <i class="fa-solid fa-microchip"></i>
+        <span id="active-algo-badge">Naive Bayes Active</span>
+      </div>
+    </div>
+
+    <!-- INPUT PANEL -->
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="card-head">
+        <div class="card-head-left">
+          <i class="fa-regular fa-envelope"></i>
+          <span>Email Input</span>
+        </div>
+        <button class="btn-ghost" onclick="clearAll()"><i class="fa-solid fa-trash"></i> Clear</button>
+      </div>
+      <div class="card-body">
+        <div class="subject-row">
+          <label>Subject</label>
+          <input type="text" id="email-subject" placeholder="Email subject line (optional)..." />
+        </div>
+        <textarea id="email-body" rows="7" placeholder="Paste or type the email body here...
+
+Example:
+CONGRATULATIONS! You have been selected as our lucky winner!
+Claim your $10,000 prize NOW. Limited time offer. Click here immediately!"></textarea>
+        <div class="action-row">
+          <button class="btn btn-primary" onclick="analyzeEmail()" id="analyze-btn">
+            <i class="fa-solid fa-magnifying-glass-chart"></i> Analyze Email
+          </button>
+          <button class="btn btn-ghost" onclick="clearAll()">
+            <i class="fa-solid fa-xmark"></i> Clear
+          </button>
+          <div class="char-count" id="char-count">0 characters</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULTS GRID -->
+    <div class="results-grid">
+
+      <!-- VERDICT -->
+      <div class="card card-result" id="verdict-card">
+        <div class="card-head">
+          <div class="card-head-left">
+            <i class="fa-solid fa-gavel"></i>
+            <span>Verdict</span>
+          </div>
+        </div>
+        <div class="card-body" id="verdict-body">
+          <div class="empty-state">
+            <i class="fa-regular fa-hourglass"></i>
+            <p>Awaiting analysis</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONFIDENCE -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-left">
+            <i class="fa-solid fa-gauge-high"></i>
+            <span>Confidence Score</span>
+          </div>
+        </div>
+        <div class="card-body" id="confidence-body">
+          <div class="empty-state">
+            <i class="fa-regular fa-chart-bar"></i>
+            <p>Run analysis first</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- FEATURES -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-left">
+            <i class="fa-solid fa-sliders"></i>
+            <span>Feature Signals</span>
+          </div>
+        </div>
+        <div class="card-body" id="features-body">
+          <div class="empty-state">
+            <i class="fa-solid fa-list-check"></i>
+            <p>No features extracted yet</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOKENS -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-left">
+            <i class="fa-solid fa-tags"></i>
+            <span>Token Analysis</span>
+          </div>
+        </div>
+        <div class="card-body" id="tokens-body">
+          <div class="empty-state">
+            <i class="fa-solid fa-tag"></i>
+            <p>Tokens appear after analysis</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- REASONING -->
+    <div class="card" id="reasoning-card" style="margin-top:1rem; display:none;">
+      <div class="card-head">
+        <div class="card-head-left">
+          <i class="fa-solid fa-brain"></i>
+          <span>Model Reasoning</span>
+        </div>
+        <span class="badge-algo" id="reasoning-algo"></span>
+      </div>
+      <div class="card-body">
+        <p id="reasoning-text" style="font-size:14px; color:#64748b; line-height:1.7;"></p>
+        <div class="raw-score">Raw probability score: <code id="raw-score"></code></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="card" style="margin-top:1rem;">
+      <div class="card-head">
+        <div class="card-head-left">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Analysis History</span>
+        </div>
+        <button class="btn-ghost" onclick="clearHistory()"><i class="fa-solid fa-trash"></i> Clear</button>
+      </div>
+      <div class="card-body">
+        <div id="history-list">
+          <div class="empty-state"><i class="fa-regular fa-clock"></i><p>No history yet</p></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
